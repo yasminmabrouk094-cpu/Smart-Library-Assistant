@@ -1,0 +1,75 @@
+# SPARQL queries for the CF321 Project 2 library ontology
+# -----------------------------------------------------------------------------
+# Where to run them:
+#   Protégé:  Window > Tabs > SPARQL Query, paste one query, press Execute.
+#   Command line:  python3 -m rdflib.tools.rdfpipe ... or any SPARQL 1.1 engine.
+#
+# IMPORTANT: the SPARQL tab queries the graph as loaded from the file, i.e. the
+# asserted facts only. It does NOT see reasoner inferences. The class memberships
+# (BeginnerBook, AccessibleBook, OnLoanBook, ...) are inferences, so for those use
+# the DL Query tab (see dl-queries.md) or export the inferred ontology first:
+#   File > Export inferred axioms as ontology... > save as library-inferred.owl
+#   then open that file and run Q6 below against it.
+# Queries Q1 to Q5 below run on the asserted graph and work either way.
+
+PREFIX lib:  <http://www.semanticweb.org/cf321/library#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
+
+# Q1. The whole catalogue in one table: title, reading level, shelf, copies on the shelf.
+#     Answers "what do we have, and where is it?" without opening eight individuals.
+SELECT ?book ?title ?level ?shelf ?available WHERE {
+  ?book lib:hasTitle ?title .
+  OPTIONAL { ?book lib:hasReadingLevel ?level }
+  OPTIONAL { ?book lib:locatedOnShelf   ?shelf }
+  OPTIONAL { ?book lib:availableCopyCount ?available }
+}
+ORDER BY ?title
+
+# Q2. Books with zero copies on the shelf (the same set the class OnLoanBook describes).
+SELECT ?title ?available WHERE {
+  ?book lib:hasTitle ?title ;
+        lib:availableCopyCount ?available .
+  FILTER (?available = 0)
+}
+
+# Q3. Books whose shelf stands in the main reading room.
+#     This is the two-hop join that the property chain in the ontology formalises.
+SELECT ?title ?shelf WHERE {
+  ?book  lib:hasTitle ?title ;
+         lib:locatedOnShelf ?shelf .
+  ?shelf lib:shelfInRoom lib:MainReadingRoom .
+}
+ORDER BY ?title
+
+# Q4. Direct prerequisites only (what the file asserts).
+SELECT ?title ?prereqTitle WHERE {
+  ?book lib:hasTitle ?title ;
+        lib:requiresPrerequisite ?pre .
+  ?pre  lib:hasTitle ?prereqTitle .
+}
+
+# Q5. How many books we hold per topic, most first.
+SELECT ?topic (COUNT(?book) AS ?books) WHERE {
+  ?book lib:hasTopic ?topic .
+}
+GROUP BY ?topic
+ORDER BY DESC(?books) ?topic
+
+# Q6. Books that can be reached without stairs, with the room they are in.
+#     RUN THIS ON THE EXPORTED INFERRED ONTOLOGY, not on library.owl:
+#     the type AccessibleBook and the property locatedInRoom are both inferred.
+SELECT ?title ?room WHERE {
+  ?book a lib:AccessibleBook ;
+        lib:hasTitle ?title ;
+        lib:locatedInRoom ?room .
+}
+ORDER BY ?title
+
+# Q7. Shelves and the room each one stands in (asserted facts only).
+SELECT ?shelf ?code ?room WHERE {
+  ?shelf a lib:Shelf ;
+         lib:shelfCode ?code ;
+         lib:shelfInRoom ?room .
+}
+ORDER BY ?code
