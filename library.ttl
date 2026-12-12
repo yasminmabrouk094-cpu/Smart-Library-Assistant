@@ -1,0 +1,394 @@
+# =====================================================================
+#  CF321 Fundamentals of AI - Project 2
+#  Library Knowledge Base: an OWL 2 DL ontology for a university library
+#  Team: Yasmin Mabrouk Gahein, Hager Nasser Salah,
+#        Zenaib Tarek Elkamar, Shahed Mahamed
+#  Source file: library.ttl (Turtle).  library.owl is the same ontology
+#  serialised as RDF/XML so that Protege can open it directly.
+# =====================================================================
+@prefix :     <http://www.semanticweb.org/cf321/library#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<http://www.semanticweb.org/cf321/library> a owl:Ontology ;
+    rdfs:label "Library Knowledge Base (CF321 Project 2)" ;
+    rdfs:comment "An OWL 2 DL ontology of the library used in Project 1 (Library Book Finder). It describes books, the shelves and rooms they live in, reading levels, topics, prerequisites and accessibility, so that a reasoner can answer questions such as 'which books can a beginner borrow today?' or 'which books are reachable through a step-free entrance?' without those answers being stored explicitly." ;
+    owl:versionInfo "1.0" .
+
+############################################################
+# 1. CLASSES
+############################################################
+
+:LibraryResource a owl:Class ;
+    rdfs:label "Library resource" ;
+    rdfs:comment "Everything the library physically owns." .
+
+:Book a owl:Class ;
+    rdfs:subClassOf :LibraryResource ;
+    rdfs:label "Book" ;
+    rdfs:comment "A physical book that a visitor can find on a shelf." .
+
+:Textbook a owl:Class ;
+    rdfs:subClassOf :Book ;
+    rdfs:label "Textbook" ;
+    rdfs:comment "A book written for study, as opposed to a novel." .
+
+:ProgrammingTextbook a owl:Class ;
+    rdfs:subClassOf :Textbook ;
+    rdfs:label "Programming textbook" .
+
+:AITextbook a owl:Class ;
+    rdfs:subClassOf :Textbook ;
+    rdfs:label "AI textbook" .
+
+:DataScienceTextbook a owl:Class ;
+    rdfs:subClassOf :Textbook ;
+    rdfs:label "Data science textbook" .
+
+:DatabaseTextbook a owl:Class ;
+    rdfs:subClassOf :Textbook ;
+    rdfs:label "Database textbook" .
+
+:MathematicsTextbook a owl:Class ;
+    rdfs:subClassOf :Textbook ;
+    rdfs:label "Mathematics textbook" .
+
+:Novel a owl:Class ;
+    rdfs:subClassOf :Book ;
+    rdfs:label "Novel" ;
+    rdfs:comment "A work of fiction. Disjoint with Textbook, so a book can never be both." .
+
+:Shelf a owl:Class ;
+    rdfs:subClassOf :LibraryResource ;
+    rdfs:label "Shelf" .
+
+:Room a owl:Class ;
+    rdfs:subClassOf :LibraryResource ;
+    rdfs:label "Room" .
+
+:ReadingLevel a owl:Class ;
+    rdfs:label "Reading level" ;
+    rdfs:comment "The audience a book is written for: Beginner, Intermediate or Advanced." .
+
+:Topic a owl:Class ;
+    rdfs:label "Topic" ;
+    rdfs:comment "Subject area of a book." .
+
+:AccessibilityFeature a owl:Class ;
+    rdfs:label "Accessibility feature" ;
+    rdfs:comment "A physical feature of a room that makes it usable by visitors with mobility needs." .
+
+############################################################
+# 2. DEFINED CLASSES (the reasoner fills these in by itself)
+############################################################
+
+# A room is accessible exactly when it has the step-free access feature.
+:AccessibleRoom a owl:Class ;
+    rdfs:label "Accessible room" ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            :Room
+            [ a owl:Restriction ; owl:onProperty :hasAccessibilityFeature ;
+              owl:hasValue :StepFreeAccess ]
+        )
+    ] .
+
+# A shelf is accessible when the room it stands in is an accessible room.
+:AccessibleShelf a owl:Class ;
+    rdfs:label "Accessible shelf" ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            :Shelf
+            [ a owl:Restriction ; owl:onProperty :shelfInRoom ;
+              owl:someValuesFrom :AccessibleRoom ]
+        )
+    ] .
+
+# A book is accessible when the room it ends up in (inferred through the
+# property chain locatedOnShelf o shelfInRoom) is an accessible room.
+:AccessibleBook a owl:Class ;
+    rdfs:label "Accessible book" ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            :Book
+            [ a owl:Restriction ; owl:onProperty :locatedInRoom ;
+              owl:someValuesFrom :AccessibleRoom ]
+        )
+    ] .
+
+:BeginnerBook a owl:Class ;
+    rdfs:label "Beginner book" ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            :Book
+            [ a owl:Restriction ; owl:onProperty :hasReadingLevel ;
+              owl:hasValue :Beginner ]
+        )
+    ] .
+
+:AdvancedBook a owl:Class ;
+    rdfs:label "Advanced book" ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            :Book
+            [ a owl:Restriction ; owl:onProperty :hasReadingLevel ;
+              owl:hasValue :Advanced ]
+        )
+    ] .
+
+# availableCopyCount 0 means every copy is out on loan.
+:OnLoanBook a owl:Class ;
+    rdfs:label "Book on loan" ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf (
+            :Book
+            [ a owl:Restriction ; owl:onProperty :availableCopyCount ;
+              owl:hasValue 0 ]
+        )
+    ] .
+
+############################################################
+# 3. DISJOINTNESS AND DIFFERENT INDIVIDUALS
+############################################################
+
+[ a owl:AllDisjointClasses ;
+  owl:members ( :Book :Shelf :Room ) ] .
+
+[ a owl:AllDisjointClasses ;
+  owl:members ( :Textbook :Novel ) ] .
+
+[ a owl:AllDifferent ;
+  owl:members ( :Beginner :Intermediate :Advanced ) ] .
+
+############################################################
+# 4. OBJECT PROPERTIES
+############################################################
+
+:hasTopic a owl:ObjectProperty ;
+    rdfs:domain :Book ;
+    rdfs:range :Topic ;
+    rdfs:label "has topic" .
+
+:hasReadingLevel a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain :Book ;
+    rdfs:range :ReadingLevel ;
+    rdfs:label "has reading level" ;
+    rdfs:comment "Functional: a book has exactly one reading level." .
+
+:locatedOnShelf a owl:ObjectProperty ;
+    rdfs:domain :Book ;
+    rdfs:range :Shelf ;
+    rdfs:label "located on shelf" .
+
+:shelfInRoom a owl:ObjectProperty ;
+    rdfs:domain :Shelf ;
+    rdfs:range :Room ;
+    rdfs:label "shelf in room" .
+
+# This property is never asserted in the data: it is produced by the chain.
+:locatedInRoom a owl:ObjectProperty ;
+    rdfs:domain :Book ;
+    rdfs:range :Room ;
+    rdfs:label "located in room" ;
+    owl:propertyChainAxiom ( :locatedOnShelf :shelfInRoom ) ;
+    rdfs:comment "Inferred from locatedOnShelf o shelfInRoom (OWL 2 property chain)." .
+
+:hasAccessibilityFeature a owl:ObjectProperty ;
+    rdfs:range :AccessibilityFeature ;
+    rdfs:label "has accessibility feature" .
+
+:requiresPrerequisite a owl:ObjectProperty , owl:TransitiveProperty ;
+    rdfs:domain :Book ;
+    rdfs:range :Book ;
+    rdfs:label "requires prerequisite" ;
+    rdfs:comment "Transitive: if A needs B and B needs C then A needs C." .
+
+############################################################
+# 5. DATA PROPERTIES
+############################################################
+
+:hasTitle a owl:DatatypeProperty ;
+    rdfs:domain :Book ;
+    rdfs:range xsd:string ;
+    rdfs:label "has title" .
+
+:hasCallNumber a owl:DatatypeProperty ;
+    rdfs:domain :Book ;
+    rdfs:range xsd:string ;
+    rdfs:label "has call number" .
+
+:hasPublicationYear a owl:DatatypeProperty ;
+    rdfs:domain :Book ;
+    rdfs:range xsd:integer ;
+    rdfs:label "has publication year" .
+
+:hasCopyCount a owl:DatatypeProperty ;
+    rdfs:domain :Book ;
+    rdfs:range xsd:integer ;
+    rdfs:label "has copy count" .
+
+:availableCopyCount a owl:DatatypeProperty ;
+    rdfs:domain :Book ;
+    rdfs:range xsd:integer ;
+    rdfs:label "available copy count" ;
+    rdfs:comment "How many copies are on the shelf right now." .
+
+:shelfCode a owl:DatatypeProperty ;
+    rdfs:domain :Shelf ;
+    rdfs:range xsd:string ;
+    rdfs:label "shelf code" .
+
+############################################################
+# 6. NECESSARY RESTRICTIONS (used for consistency checking)
+############################################################
+
+:Book rdfs:subClassOf
+    [ a owl:Restriction ; owl:onProperty :hasTitle ;
+      owl:cardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty :hasReadingLevel ;
+      owl:cardinality 1 ] .
+
+############################################################
+# 7. INDIVIDUALS: VOCABULARIES
+############################################################
+
+:Beginner a :ReadingLevel ; rdfs:label "Beginner" .
+:Intermediate a :ReadingLevel ; rdfs:label "Intermediate" .
+:Advanced a :ReadingLevel ; rdfs:label "Advanced" .
+
+:Programming a :Topic ; rdfs:label "Programming" .
+:ArtificialIntelligence a :Topic ; rdfs:label "Artificial intelligence" .
+:DataScience a :Topic ; rdfs:label "Data science" .
+:Databases a :Topic ; rdfs:label "Databases" .
+:Mathematics a :Topic ; rdfs:label "Mathematics" .
+:Literature a :Topic ; rdfs:label "Literature" .
+
+:StepFreeAccess a :AccessibilityFeature ; rdfs:label "Step-free access" .
+:InductionLoop a :AccessibilityFeature ; rdfs:label "Induction loop" .
+
+############################################################
+# 8. INDIVIDUALS: ROOMS AND SHELVES
+############################################################
+
+:MainReadingRoom a :Room ;
+    rdfs:label "Main reading room" ;
+    :hasAccessibilityFeature :StepFreeAccess .
+
+:QuietStudyRoom a :Room ;
+    rdfs:label "Quiet study room" ;
+    :hasAccessibilityFeature :StepFreeAccess , :InductionLoop .
+
+# NOTE: BasementStore is deliberately given no rdf:type. The reasoner
+# infers it is a Room from the range of shelfInRoom (inference 10).
+:BasementStore
+    rdfs:label "Basement store" .
+
+:ShelfA a :Shelf ; rdfs:label "Shelf A" ; :shelfCode "A" ; :shelfInRoom :MainReadingRoom .
+:ShelfB a :Shelf ; rdfs:label "Shelf B" ; :shelfCode "B" ; :shelfInRoom :MainReadingRoom .
+:ShelfC a :Shelf ; rdfs:label "Shelf C" ; :shelfCode "C" ; :shelfInRoom :QuietStudyRoom .
+# NOTE: ShelfD is deliberately given no rdf:type either: the domain of
+# shelfInRoom makes the reasoner infer that it is a Shelf.
+:ShelfD rdfs:label "Shelf D" ; :shelfCode "D" ; :shelfInRoom :BasementStore .
+
+############################################################
+# 9. INDIVIDUALS: BOOKS (the four books of the Project 1 catalogue
+#    plus four more so that the inferences have something to say)
+############################################################
+
+:PythonBasics a :ProgrammingTextbook ;
+    rdfs:label "Python Basics" ;
+    :hasTitle "Python Basics" ;
+    :hasCallNumber "005.133" ;
+    :hasPublicationYear 2021 ;
+    :hasCopyCount 4 ;
+    :availableCopyCount 3 ;
+    :hasTopic :Programming ;
+    :hasReadingLevel :Beginner ;
+    :locatedOnShelf :ShelfA .
+
+:ArtificialIntelligenceBook a :AITextbook ;
+    rdfs:label "Artificial Intelligence" ;
+    :hasTitle "Artificial Intelligence" ;
+    :hasCallNumber "006.3" ;
+    :hasPublicationYear 2020 ;
+    :hasCopyCount 3 ;
+    :availableCopyCount 0 ;
+    :hasTopic :ArtificialIntelligence , :Programming ;
+    :hasReadingLevel :Advanced ;
+    :locatedOnShelf :ShelfB .
+
+:DataScienceBook a :DataScienceTextbook ;
+    rdfs:label "Data Science" ;
+    :hasTitle "Data Science" ;
+    :hasCallNumber "006.312" ;
+    :hasPublicationYear 2022 ;
+    :hasCopyCount 2 ;
+    :availableCopyCount 1 ;
+    :hasTopic :DataScience , :Mathematics ;
+    :hasReadingLevel :Intermediate ;
+    :locatedOnShelf :ShelfA .
+
+:DatabaseSystems a :DatabaseTextbook ;
+    rdfs:label "Database Systems" ;
+    :hasTitle "Database Systems" ;
+    :hasCallNumber "005.74" ;
+    :hasPublicationYear 2019 ;
+    :hasCopyCount 5 ;
+    :availableCopyCount 2 ;
+    :hasTopic :Databases ;
+    :hasReadingLevel :Intermediate ;
+    :locatedOnShelf :ShelfC .
+
+:MachineLearningFoundations a :AITextbook ;
+    rdfs:label "Machine Learning Foundations" ;
+    :hasTitle "Machine Learning Foundations" ;
+    :hasCallNumber "006.31" ;
+    :hasPublicationYear 2023 ;
+    :hasCopyCount 2 ;
+    :availableCopyCount 1 ;
+    :hasTopic :ArtificialIntelligence , :Mathematics ;
+    :hasReadingLevel :Intermediate ;
+    :locatedOnShelf :ShelfB ;
+    :requiresPrerequisite :PythonBasics .
+
+:AdvancedMachineLearning a :AITextbook ;
+    rdfs:label "Advanced Machine Learning" ;
+    :hasTitle "Advanced Machine Learning" ;
+    :hasCallNumber "006.31" ;
+    :hasPublicationYear 2024 ;
+    :hasCopyCount 1 ;
+    :availableCopyCount 1 ;
+    :hasTopic :ArtificialIntelligence ;
+    :hasReadingLevel :Advanced ;
+    :locatedOnShelf :ShelfD ;
+    :requiresPrerequisite :MachineLearningFoundations .
+
+:MathematicsForComputing a :MathematicsTextbook ;
+    rdfs:label "Mathematics for Computing" ;
+    :hasTitle "Mathematics for Computing" ;
+    :hasCallNumber "510" ;
+    :hasPublicationYear 2018 ;
+    :hasCopyCount 6 ;
+    :availableCopyCount 4 ;
+    :hasTopic :Mathematics ;
+    :hasReadingLevel :Beginner ;
+    :locatedOnShelf :ShelfB .
+
+:AlAyyam a :Novel ;
+    rdfs:label "Al-Ayyam (The Days)" ;
+    :hasTitle "Al-Ayyam (The Days)" ;
+    :hasCallNumber "892.736" ;
+    :hasPublicationYear 1929 ;
+    :hasCopyCount 3 ;
+    :availableCopyCount 3 ;
+    :hasTopic :Literature ;
+    :hasReadingLevel :Intermediate ;
+    :locatedOnShelf :ShelfC .
